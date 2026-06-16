@@ -1,0 +1,154 @@
+name: dependency-gate
+
+on:
+  workflow_call:
+    inputs:
+      pr_body:
+        description: "Pull request body to inspect for dependency references"
+        required: true
+        type: string
+      repo_owner:
+        description: "Repository owner for resolving #123 and repo#123 references"
+        required: true
+        type: string
+      repo_name:
+        description: "Repository name for resolving #123 and repo#123 references"
+        required: true
+        type: string
+    secrets:
+      DEPENDENCY_CHECK_TOKEN:
+        required: false
+
+jobs:
+  check-dependencies:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+
+    steps:
+      - name: Skip when dependency token is missing
+        if: ${{ secrets.DEPENDENCY_CHECK_TOKEN == '' }}
+        run: echo "DEPENDENCY_CHECK_TOKEN is missing; skipping dependency gate."
+
+      - name: Parse dependency PRs and verify they are merged
+        if: ${{ secrets.DEPENDENCY_CHECK_TOKEN != '' }}
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.DEPENDENCY_CHECK_TOKEN }}
+          script: |
+            const body = ${{ toJson(inputs.pr_body) }};
+            const repoOwner = ${{ toJson(inputs.repo_owner) }};
+            const repoName = ${{ toJson(inputs.repo_name) }};
+
+            // Supported forms:
+            // Depends on #123
+            // Depends on repo#123
+            // Depends on owner/repo#123
+            // Depends on https://github.com/owner/repo/pull/123
+            const dependencyLines = body
+              .split(/\r?\n/)
+              .map(line => line.trim())
+              .filter(line => /^Depends on\b/i.test(line));
+
+            if (dependencyLines.length === 0) {
+              core.info('No dependency lines found; allowing workflow to pass.');
+              return;
+            }
+
+            const deps = [];
+
+            for (const line of dependencyLines) {
+              let match;
+
+              match = line.match(
+                /^Depends on\s+https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)\b/i
+              );
+              if (match) {
+                deps.push({
+                  owner: match[1],
+                  repo: match[2],
+                  number: Number(match[3]),
+                  label: `${match[1]}/${match[2]}#${match[3]}`,
+                });
+                continue;
+              }
+
+              match = line.match(/^Depends on\s+([^/\s#]+)\/([^/\s#]+)#(\d+)\b/i);
+              if (match) {
+                deps.push({
+                  owner: match[1],
+                  repo: match[2],
+                  number: Number(match[3]),
+                  label: `${match[1]}/${match[2]}#${match[3]}`,
+                });
+                continue;
+              }
+
+              match = line.match(/^Depends on\s+([^/\s#]+)#(\d+)\b/i);
+              if (match) {
+                deps.push({
+                  owner: repoOwner,
+                  repo: match[1],
+                  number: Number(match[2]),
+                  label: `${repoOwner}/${match[1]}#${match[2]}`,
+                });
+                continue;
+              }
+
+              match = line.match(/^Depends on\s+#(\d+)\b/i);
+              if (match) {
+                deps.push({
+                  owner: repoOwner,
+                  repo: repoName,
+                  number: Number(match[1]),
+                  label: `${repoOwner}/${repoName}#${match[1]}`,
+                });
+                continue;
+              }
+
+              core.warning(`Could not parse dependency line: ${line}`);
+            }
+
+            if (deps.length === 0) {
+              core.info('No parseable dependency references found; allowing workflow to pass.');
+              return;
+            }
+
+            const seen = new Set();
+            const uniqueDeps = deps.filter(dep => {
+              const key = `${dep.owner}/${dep.repo}#${dep.number}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            });
+
+            const unmerged = [];
+
+            for (const dep of uniqueDeps) {
+              try {
+                const { data: pr } = await github.rest.pulls.get({
+                  owner: dep.owner,
+                  repo: dep.repo,
+                  pull_number: dep.number,
+                });
+
+                if (!pr.merged_at) {
+                  unmerged.push(dep.label);
+                  core.info(`Dependency PR ${dep.label} is not merged yet.`);
+                } else {
+                  core.info(`Dependency PR ${dep.label} merged at ${pr.merged_at}.`);
+                }
+              } catch (error) {
+                if (error.status === 404) {
+                  core.warning(`Dependency PR ${dep.label} could not be found; continuing without blocking.`);
+                  continue;
+                }
+
+                throw error;
+              }
+            }
+
+            if (unmerged.length > 0) {
+              core.setFailed(`Blocked by unmerged dependency PR(s): ${unmerged.join(", ")}.`);
+            }
