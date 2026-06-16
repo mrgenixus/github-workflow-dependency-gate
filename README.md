@@ -20,7 +20,9 @@ Missing tokens or missing dependency references are treated as non-blocking warn
 
 ## How to use from another repository
 
-Call the workflow from your repo:
+This repo is a reusable workflow. Call it from a workflow in the consuming repository with `jobs.<job_id>.uses`.
+
+Minimum caller shape:
 
 ```yaml
 name: dependency-gate
@@ -36,11 +38,46 @@ jobs:
       pr_body: ${{ github.event.pull_request.body }}
       repo_owner: ${{ github.repository_owner }}
       repo_name: ${{ github.event.repository.name }}
+```
+
+## Token requirements
+
+- `DEPENDENCY_CHECK_TOKEN` is optional.
+- If the token is missing, the workflow warns and exits successfully without checking dependency PR merge state.
+- If you want to check PRs in another private repository, provide `DEPENDENCY_CHECK_TOKEN` with read access to that repository.
+- For same-repository checks only, the workflow can usually run without a custom token.
+
+Example with a token:
+
+```yaml
+jobs:
+  dependency-gate:
+    uses: your-org/dependency-gate/.github/workflows/dependency-gate.yml@v1
+    with:
+      pr_body: ${{ github.event.pull_request.body }}
+      repo_owner: ${{ github.repository_owner }}
+      repo_name: ${{ github.event.repository.name }}
     secrets:
       DEPENDENCY_CHECK_TOKEN: ${{ secrets.DEPENDENCY_CHECK_TOKEN }}
 ```
 
-If you do not need cross-repo checks, you can omit `DEPENDENCY_CHECK_TOKEN` and the workflow will pass with a warning.
+Example without a token:
+
+```yaml
+jobs:
+  dependency-gate:
+    uses: your-org/dependency-gate/.github/workflows/dependency-gate.yml@v1
+    with:
+      pr_body: ${{ github.event.pull_request.body }}
+      repo_owner: ${{ github.repository_owner }}
+      repo_name: ${{ github.event.repository.name }}
+```
+
+## Reference
+
+- Reusable workflow syntax: `your-org/dependency-gate/.github/workflows/dependency-gate.yml@v1`
+- Required inputs: `pr_body`, `repo_owner`, `repo_name`
+- Optional secret: `DEPENDENCY_CHECK_TOKEN`
 
 ## Release strategy
 

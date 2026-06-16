@@ -22,3 +22,4 @@ Do not open a public issue for active security vulnerabilities.
 - Prefer pinned tags or commit SHAs in consuming repositories.
 - Treat PR body content as untrusted input.
 - Use the minimum token permissions necessary for cross-repo checks.
+- `DEPENDENCY_CHECK_TOKEN` is optional, but if provided it should have read access only to the repositories that need dependency inspection.
