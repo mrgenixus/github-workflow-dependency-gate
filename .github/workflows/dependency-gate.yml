@@ -16,7 +16,7 @@ on:
         required: true
         type: string
     secrets:
-      DEPENDENCY_CHECK_TOKEN:
+      dependency_check_token:
         required: false
 
 jobs:
@@ -28,14 +28,14 @@ jobs:
 
     steps:
       - name: Skip when dependency token is missing
-        if: ${{ secrets.DEPENDENCY_CHECK_TOKEN == '' }}
-        run: echo "DEPENDENCY_CHECK_TOKEN is missing; skipping dependency gate."
+        if: ${{ secrets.dependency_check_token == '' }}
+        run: echo "dependency_check_token is missing; skipping dependency gate."
 
       - name: Parse dependency PRs and verify they are merged
-        if: ${{ secrets.DEPENDENCY_CHECK_TOKEN != '' }}
+        if: ${{ secrets.dependency_check_token != '' }}
         uses: actions/github-script@v7
         with:
-          github-token: ${{ secrets.DEPENDENCY_CHECK_TOKEN }}
+          github-token: ${{ secrets.dependency_check_token }}
           script: |
             const body = ${{ toJson(inputs.pr_body) }};
             const repoOwner = ${{ toJson(inputs.repo_owner) }};

@@ -42,9 +42,9 @@ jobs:
 
 ## Token requirements
 
-- `DEPENDENCY_CHECK_TOKEN` is optional.
+- `dependency_check_token` is optional.
 - If the token is missing, the workflow warns and exits successfully without checking dependency PR merge state.
-- If you want to check PRs in another private repository, provide `DEPENDENCY_CHECK_TOKEN` with read access to that repository.
+- If you want to check PRs in another private repository, provide `dependency_check_token` with read access to that repository.
 - For same-repository checks only, the workflow can usually run without a custom token.
 
 Example with a token:
@@ -58,7 +58,7 @@ jobs:
       repo_owner: ${{ github.repository_owner }}
       repo_name: ${{ github.event.repository.name }}
     secrets:
-      DEPENDENCY_CHECK_TOKEN: ${{ secrets.DEPENDENCY_CHECK_TOKEN }}
+      dependency_check_token: ${{ secrets.DEPENDENCY_CHECK_TOKEN }}
 ```
 
 Example without a token:
@@ -77,7 +77,7 @@ jobs:
 
 - Reusable workflow syntax: `your-org/dependency-gate/.github/workflows/dependency-gate.yml@v1`
 - Required inputs: `pr_body`, `repo_owner`, `repo_name`
-- Optional secret: `DEPENDENCY_CHECK_TOKEN`
+- Optional secret: `dependency_check_token`
 
 ## Release strategy
 
