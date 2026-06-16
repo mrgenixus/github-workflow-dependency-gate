@@ -2,6 +2,11 @@
 
 Reusable GitHub Actions workflow that checks PR body dependency declarations before allowing a pull request to proceed.
 
+## Repository Files
+
+- [License](./LICENSE)
+- [Release notes](./RELEASE_NOTES.md)
+
 ## Supported formats
 
 - `Depends on #123`
